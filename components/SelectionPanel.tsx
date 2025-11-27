@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BusinessType } from '../types';
-import { Layers, Dices, Trophy, CircleDollarSign, Globe, Search, ListOrdered, Key, Shield, ShieldCheck } from 'lucide-react';
+import { Layers, Dices, Trophy, CircleDollarSign, Globe, Search, ListOrdered, Key, Eye, EyeOff, Trash2 } from 'lucide-react';
 
 interface SelectionPanelProps {
   selectedTypes: BusinessType[];
@@ -17,8 +17,6 @@ interface SelectionPanelProps {
   isLoading: boolean;
   apiKey: string;
   setApiKey: (key: string) => void;
-  isAdminMode: boolean;
-  onAdminVerify: (pin: string) => boolean;
 }
 
 const SelectionPanel: React.FC<SelectionPanelProps> = ({
@@ -36,23 +34,8 @@ const SelectionPanel: React.FC<SelectionPanelProps> = ({
   isLoading,
   apiKey,
   setApiKey,
-  isAdminMode,
-  onAdminVerify,
 }) => {
-  const [showPinInput, setShowPinInput] = useState(false);
-  const [pin, setPin] = useState('');
-  const [pinError, setPinError] = useState(false);
-
-  const handlePinSubmit = () => {
-    const success = onAdminVerify(pin);
-    if (success) {
-      setShowPinInput(false);
-      setPin('');
-      setPinError(false);
-    } else {
-      setPinError(true);
-    }
-  };
+  const [showApiKey, setShowApiKey] = useState(false);
 
   const typeConfig = [
     { type: BusinessType.LOTTERY, icon: <CircleDollarSign size={20} />, label: "Lottery (หวย)", color: "text-emerald-400 border-emerald-500/50 hover:bg-emerald-900/20" },
@@ -68,7 +51,7 @@ const SelectionPanel: React.FC<SelectionPanelProps> = ({
           1. Select Business Model
         </span>
       </h2>
-      
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {typeConfig.map(({ type, icon, label, color }) => {
           const isSelected = selectedTypes.includes(type);
@@ -78,8 +61,8 @@ const SelectionPanel: React.FC<SelectionPanelProps> = ({
               onClick={() => onToggleType(type)}
               className={`
                 flex items-center justify-center gap-3 p-4 rounded-lg border transition-all duration-200
-                ${isSelected 
-                  ? `bg-slate-700 ${color} ring-1 ring-offset-1 ring-offset-slate-800 ring-white/20` 
+                ${isSelected
+                  ? `bg-slate-700 ${color} ring-1 ring-offset-1 ring-offset-slate-800 ring-white/20`
                   : 'bg-slate-900/50 border-slate-700 text-slate-400 hover:border-slate-500'
                 }
               `}
@@ -154,88 +137,59 @@ const SelectionPanel: React.FC<SelectionPanelProps> = ({
       <div className="mb-6 pt-4 border-t border-slate-700">
         <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
           <span className="bg-clip-text text-transparent bg-gradient-to-r from-amber-400 to-orange-400">
-            3. API Configuration
+            3. API Key
           </span>
         </h2>
 
-        {isAdminMode ? (
-          <div className="flex items-center gap-3 p-4 bg-green-900/20 border border-green-800 rounded-lg">
-            <ShieldCheck className="text-green-400" size={24} />
-            <div>
-              <p className="text-green-300 font-medium">Admin Mode Active</p>
-              <p className="text-green-400/70 text-sm">Using system API key</p>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-300 mb-2 flex items-center gap-2">
-                <Key size={16} className="text-amber-400"/> Gemini API Key
-              </label>
-              <input
-                type="password"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Enter your Gemini API key..."
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all placeholder-slate-500"
-              />
-              <p className="text-xs text-slate-500 mt-2">
-                Get your free API key at{' '}
-                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:underline">
-                  Google AI Studio
-                </a>
-              </p>
-            </div>
-
-            {/* Admin PIN Toggle */}
-            <div className="flex items-center gap-2">
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-2 flex items-center gap-2">
+            <Key size={16} className="text-amber-400"/> Gemini API Key
+          </label>
+          <div className="relative">
+            <input
+              type={showApiKey ? "text" : "password"}
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder="Enter your Gemini API key..."
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 pr-24 text-white focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all placeholder-slate-500"
+            />
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setShowPinInput(!showPinInput)}
-                className="text-xs text-slate-500 hover:text-slate-300 flex items-center gap-1 transition-colors"
+                onClick={() => setShowApiKey(!showApiKey)}
+                className="p-2 text-slate-400 hover:text-white transition-colors"
+                title={showApiKey ? "Hide API key" : "Show API key"}
               >
-                <Shield size={14} />
-                {showPinInput ? 'Hide Admin Login' : 'Admin Login'}
+                {showApiKey ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
-            </div>
-
-            {showPinInput && (
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  value={pin}
-                  onChange={(e) => {
-                    setPin(e.target.value);
-                    setPinError(false);
-                  }}
-                  placeholder="Enter admin PIN..."
-                  className={`flex-1 bg-slate-900 border rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:ring-2 transition-all placeholder-slate-500 ${
-                    pinError ? 'border-red-500 focus:ring-red-500' : 'border-slate-700 focus:ring-indigo-500'
-                  }`}
-                  onKeyDown={(e) => e.key === 'Enter' && handlePinSubmit()}
-                />
+              {apiKey && (
                 <button
                   type="button"
-                  onClick={handlePinSubmit}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg transition-colors"
+                  onClick={() => setApiKey('')}
+                  className="p-2 text-slate-400 hover:text-red-400 transition-colors"
+                  title="Clear API key"
                 >
-                  Verify
+                  <Trash2 size={18} />
                 </button>
-              </div>
-            )}
-            {pinError && (
-              <p className="text-red-400 text-xs">Invalid PIN. Please try again.</p>
-            )}
+              )}
+            </div>
           </div>
-        )}
+          <p className="text-xs text-slate-500 mt-2">
+            Get your free API key at{' '}
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:underline">
+              Google AI Studio
+            </a>
+            {apiKey && <span className="text-green-400 ml-2">✓ Key saved in browser</span>}
+          </p>
+        </div>
       </div>
 
       <button
         onClick={onGenerate}
-        disabled={selectedTypes.length === 0 || isLoading || (!isAdminMode && !apiKey)}
+        disabled={selectedTypes.length === 0 || isLoading || !apiKey}
         className={`
           w-full py-4 rounded-lg font-bold text-lg uppercase tracking-wider transition-all
-          ${selectedTypes.length === 0 || isLoading || (!isAdminMode && !apiKey)
+          ${selectedTypes.length === 0 || isLoading || !apiKey
             ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
             : 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:from-indigo-500 hover:to-purple-500 shadow-lg shadow-indigo-500/25'
           }
@@ -257,8 +211,8 @@ const SelectionPanel: React.FC<SelectionPanelProps> = ({
       {selectedTypes.length === 0 && (
         <p className="text-center text-red-400 text-sm mt-3">Please select at least one business type.</p>
       )}
-      {selectedTypes.length > 0 && !isAdminMode && !apiKey && (
-        <p className="text-center text-amber-400 text-sm mt-3">Please enter your API key or login as admin.</p>
+      {selectedTypes.length > 0 && !apiKey && (
+        <p className="text-center text-amber-400 text-sm mt-3">Please enter your Gemini API key to continue.</p>
       )}
     </div>
   );

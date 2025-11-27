@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { BusinessType, SiteStructure, GeneratedBrief, PageStructure } from './types';
 import { generateSiteStructure } from './services/geminiService';
 import { generateBrief } from './services/briefService';
@@ -8,8 +8,8 @@ import BriefsSection from './components/BriefsSection';
 import { structureToPageStructures } from './utils/transformers';
 import { Bot, Network } from 'lucide-react';
 
-// Admin PIN (hashed in real app, but simple for this use case)
-const ADMIN_PIN = '472900';
+// LocalStorage key for API key
+const API_KEY_STORAGE = 'betstruct_api_key';
 
 const App: React.FC = () => {
   // Configuration state
@@ -19,9 +19,26 @@ const App: React.FC = () => {
   const [targetKeyword, setTargetKeyword] = useState<string>("");
   const [maxPages, setMaxPages] = useState<number>(25);
 
-  // API Key state
+  // API Key state - load from localStorage on mount
   const [apiKey, setApiKey] = useState<string>("");
-  const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
+
+  // Load API key from localStorage on mount
+  useEffect(() => {
+    const savedKey = localStorage.getItem(API_KEY_STORAGE);
+    if (savedKey) {
+      setApiKey(savedKey);
+    }
+  }, []);
+
+  // Save API key to localStorage when it changes
+  const handleSetApiKey = useCallback((key: string) => {
+    setApiKey(key);
+    if (key) {
+      localStorage.setItem(API_KEY_STORAGE, key);
+    } else {
+      localStorage.removeItem(API_KEY_STORAGE);
+    }
+  }, []);
 
   // Structure generation state
   const [structure, setStructure] = useState<SiteStructure | null>(null);
@@ -42,26 +59,8 @@ const App: React.FC = () => {
     });
   };
 
-  // Admin PIN verification
-  const handleAdminVerify = useCallback((pin: string): boolean => {
-    if (pin === ADMIN_PIN) {
-      setIsAdminMode(true);
-      return true;
-    }
-    return false;
-  }, []);
-
-  // Get the API key to use (admin uses env, user uses their own)
-  const getActiveApiKey = useCallback((): string | undefined => {
-    if (isAdminMode) {
-      return process.env.API_KEY || process.env.GEMINI_API_KEY;
-    }
-    return apiKey || undefined;
-  }, [isAdminMode, apiKey]);
-
   // Generate all briefs sequentially
   const generateAllBriefs = useCallback(async (pages: PageStructure[], siteName: string) => {
-    const activeKey = getActiveApiKey();
     const initialBriefs: GeneratedBrief[] = pages.map((page, index) => ({
       id: `brief-${index}-${Date.now()}`,
       pageData: page,
@@ -80,7 +79,7 @@ const App: React.FC = () => {
       ));
 
       try {
-        const content = await generateBrief(pages[i], siteName, activeKey);
+        const content = await generateBrief(pages[i], siteName, apiKey);
         setBriefs(prev => prev.map((b, idx) =>
           idx === i ? { ...b, content, status: 'success' as const } : b
         ));
@@ -94,14 +93,13 @@ const App: React.FC = () => {
     }
 
     setIsBriefLoading(false);
-  }, [getActiveApiKey]);
+  }, [apiKey]);
 
   // Retry failed briefs
   const handleRetryFailed = useCallback(async () => {
     const failedBriefs = briefs.filter(b => b.status === 'error');
     if (failedBriefs.length === 0) return;
 
-    const activeKey = getActiveApiKey();
     setIsBriefLoading(true);
     const siteName = structure?.siteName || websiteName;
 
@@ -112,7 +110,7 @@ const App: React.FC = () => {
       ));
 
       try {
-        const content = await generateBrief(brief.pageData, siteName, activeKey);
+        const content = await generateBrief(brief.pageData, siteName, apiKey);
         setBriefs(prev => prev.map(b =>
           b.id === brief.id ? { ...b, content, status: 'success' as const } : b
         ));
@@ -124,15 +122,14 @@ const App: React.FC = () => {
     }
 
     setIsBriefLoading(false);
-  }, [briefs, structure, websiteName, getActiveApiKey]);
+  }, [briefs, structure, websiteName, apiKey]);
 
   // Main generate handler
   const handleGenerate = useCallback(async () => {
     if (selectedTypes.length === 0) return;
 
-    const activeKey = getActiveApiKey();
-    if (!activeKey) {
-      setError("Please enter your API key or login as admin.");
+    if (!apiKey) {
+      setError("Please enter your Gemini API key.");
       return;
     }
 
@@ -145,7 +142,7 @@ const App: React.FC = () => {
 
     try {
       // Phase 1: Generate structure
-      const result = await generateSiteStructure(selectedTypes, brandTone, websiteName, targetKeyword, maxPages, activeKey);
+      const result = await generateSiteStructure(selectedTypes, brandTone, websiteName, targetKeyword, maxPages, apiKey);
       setStructure(result);
       setIsLoading(false);
 
@@ -157,7 +154,7 @@ const App: React.FC = () => {
       setError(err.message || "An unexpected error occurred while generating the structure.");
       setIsLoading(false);
     }
-  }, [selectedTypes, brandTone, websiteName, targetKeyword, maxPages, generateAllBriefs, getActiveApiKey]);
+  }, [selectedTypes, brandTone, websiteName, targetKeyword, maxPages, generateAllBriefs, apiKey]);
 
   return (
     <div className="min-h-screen bg-[#0f172a] text-slate-200 font-sans selection:bg-indigo-500/30">
@@ -211,9 +208,7 @@ const App: React.FC = () => {
           onGenerate={handleGenerate}
           isLoading={isLoading || isBriefLoading}
           apiKey={apiKey}
-          setApiKey={setApiKey}
-          isAdminMode={isAdminMode}
-          onAdminVerify={handleAdminVerify}
+          setApiKey={handleSetApiKey}
         />
 
         {error && (
