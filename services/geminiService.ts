@@ -7,13 +7,16 @@ export const generateSiteStructure = async (
   tone: string,
   websiteName: string,
   targetKeyword: string,
-  maxPages: number
+  maxPages: number,
+  customApiKey?: string
 ): Promise<SiteStructure> => {
-  if (!process.env.API_KEY) {
-    throw new Error("API_KEY is not set in environment variables.");
+  const apiKey = customApiKey || process.env.API_KEY;
+
+  if (!apiKey) {
+    throw new Error("API Key is required. Please enter your Gemini API key.");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = new GoogleGenAI({ apiKey });
 
   const modelId = "gemini-2.5-flash";
 

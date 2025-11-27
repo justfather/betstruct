@@ -18,14 +18,15 @@ Your goal is to provide a structured **SEO Brief** in a specific format.
 6.  **URL**: Must be the full absolute URL (starting with https://).
 `;
 
-export const generateBrief = async (page: PageStructure, siteName?: string): Promise<string> => {
+export const generateBrief = async (page: PageStructure, siteName?: string, customApiKey?: string): Promise<string> => {
   try {
-    // Check for API Key
-    if (!process.env.API_KEY) {
-      throw new Error("API Key is missing. Please check your environment variables.");
+    const apiKey = customApiKey || process.env.API_KEY;
+
+    if (!apiKey) {
+      throw new Error("API Key is required. Please enter your Gemini API key.");
     }
 
-    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+    const ai = new GoogleGenAI({ apiKey });
 
     const brandName = siteName || "the website";
 
